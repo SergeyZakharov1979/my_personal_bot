@@ -4,7 +4,8 @@ from aiogram import Bot, Dispatcher, types, F
 from aiogram.filters.command import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import StatesGroup, State
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, KeyboardButton
+from aiogram.utils.keyboard import ReplyKeyboardBuilder, InlineKeyboardBuilder
 from aiogram.enums import ParseMode
 from aiogram.client.default import DefaultBotProperties
 from datetime import datetime, timedelta
@@ -22,6 +23,17 @@ bot = Bot(token=config.bot_token.get_secret_value(),
 # Диспетчер
 dp = Dispatcher()
 
+# Меню бота
+def get_main_menu():
+    builder = ReplyKeyboardBuilder()
+    
+    builder.button(text='➕ Добавить тему')
+    builder.button(text='🗑 Удалить тему')
+    builder.button(text='🔄 Повторение')
+    builder.button(text='📚 Статистика')
+    builder.adjust(2, 2)
+    return builder.as_markup(resize_keyboard=True)
+
 # Группировка состояний
 class TopicStates(StatesGroup):
     waiting_for_topic = State()
@@ -30,18 +42,19 @@ class TopicStates(StatesGroup):
 # Хэндлер на команду /start
 @dp.message(Command('start'))
 async def cmd_start(message: types.Message):
+
     user = message.from_user.first_name
     emojy = u"\U0001F916"
-    await message.answer(f"Приветствую, {user}.\nЯ <b>бот-напоминалка</b> {emojy}\nБуду напоминать тебе о темах, которые нужно повторить.\n\n/add - добавить тему\n/study - показать, что повторить\n/del - удалить тему\n/stats - посмотреть статистику")
+    await message.answer(f"Приветствую, {user}.\nЯ <b>бот-напоминалка</b> {emojy}\nБуду напоминать тебе о темах, которые нужно повторить.\n\n", reply_markup=get_main_menu())
 
 
-@dp.message(Command('add'))  # команда добавления темы
+@dp.message(F.text == '➕ Добавить тему')  # обработчик добавления темы
 async def add_topic(message: types.Message, state: FSMContext):
     await message.answer('Напиши название темы для добавления: ')
     await state.set_state(TopicStates.waiting_for_topic)
 
 
-@dp.message(Command('del'))  # команда удаления темы
+@dp.message(F.text == '🗑 Удалить тему')  # обработчик удаления темы
 async def del_topic(message: types.Message, state: FSMContext):
     await message.answer('Введи тему для удаления: ')
     await state.set_state(TopicStates.waiting_del_topic)
@@ -94,8 +107,8 @@ async def process_del_topic(message: types.Message, state: FSMContext):
         return
 
 
-@dp.message(Command('study'))  # команда для вывода списка тем
-async def cmd_study(message: types.Message):
+@dp.message(F.text == '🔄 Повторение')  # обработчик для вывода списка тем
+async def repeate_topics(message: types.Message):
     user_id = message.from_user.id
     user_topics = get_user_topics(user_id)
     if not user_topics:
@@ -187,8 +200,8 @@ async def process_review(callback: types.CallbackQuery):
     await callback.answer()  # Отвечаем callback-запросу, чтобы Telegram убрал "часики"
 
 
-@dp.message(Command('stats'))
-async def cmd_stats(message: types.Message):
+@dp.message(F.text == '📚 Статистика')
+async def stats_repeate(message: types.Message):
     user_id = message.from_user.id
     user_topics = get_user_topics(user_id)
 
